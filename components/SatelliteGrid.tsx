@@ -1,0 +1,278 @@
+'use client'
+
+import { useState } from 'react'
+import { Satellite, Stack } from '@/types/models'
+import { store } from '@/lib/store'
+import SatelliteSplitModal from './SatelliteSplitModal'
+
+interface SatelliteGridProps {
+  stack: Stack
+  satellites: Satellite[]
+  onSatellitesUpdate: () => void
+}
+
+export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }: SatelliteGridProps) {
+  const [selectedSatellite, setSelectedSatellite] = useState<Satellite | null>(null)
+  // Group satellites by their position for easier rendering
+  const getSatellitesAt = (x: number, y: number, z: number) => {
+    return satellites.filter(sat => sat.positionX === x && sat.positionY === y && sat.positionZ === z)
+  }
+
+  // Generate color based on column position (x, z)
+  const getColumnColor = (x: number, z: number) => {
+    const colors = [
+      'bg-blue-500',
+      'bg-purple-500',
+      'bg-pink-500',
+      'bg-rose-500',
+      'bg-orange-500',
+      'bg-amber-500',
+      'bg-lime-500',
+      'bg-emerald-500',
+      'bg-teal-500',
+      'bg-cyan-500',
+      'bg-sky-500',
+      'bg-indigo-500',
+    ]
+    const index = (x * stack.depth + z) % colors.length
+    return colors[index]
+  }
+
+  const getColumnBorderColor = (x: number, z: number) => {
+    const colors = [
+      'border-blue-500',
+      'border-purple-500',
+      'border-pink-500',
+      'border-rose-500',
+      'border-orange-500',
+      'border-amber-500',
+      'border-lime-500',
+      'border-emerald-500',
+      'border-teal-500',
+      'border-cyan-500',
+      'border-sky-500',
+      'border-indigo-500',
+    ]
+    const index = (x * stack.depth + z) % colors.length
+    return colors[index]
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'PENDING': return 'bg-slate-500'
+      case 'SCHEDULED': return 'bg-blue-600'
+      case 'RELEASING': return 'bg-amber-500'
+      case 'RELEASED': return 'bg-emerald-600'
+      case 'FAILED': return 'bg-red-600'
+      default: return 'bg-slate-600'
+    }
+  }
+
+  const handleSatelliteClick = (satellite: Satellite) => {
+    setSelectedSatellite(satellite)
+  }
+
+  const handleSplit = (type: 'HALF' | 'QUARTER') => {
+    if (selectedSatellite) {
+      store.splitSatellite(selectedSatellite.id, type)
+      setSelectedSatellite(null)
+      onSatellitesUpdate()
+    }
+  }
+
+  return (
+    <div className="bg-slate-700 rounded-lg shadow-xl p-6 border border-slate-600">
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold text-white mb-4">Stack Details</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Width (X)</div>
+            <div className="text-white font-semibold text-lg">{stack.width}</div>
+          </div>
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Height (Y)</div>
+            <div className="text-white font-semibold text-lg">{stack.height}</div>
+          </div>
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Depth (Z)</div>
+            <div className="text-white font-semibold text-lg">{stack.depth}</div>
+          </div>
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Stack Coordinates</div>
+            <div className="text-white font-semibold text-lg">({stack.width}x{stack.height}x{stack.depth})</div>
+          </div>
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Total Satellites</div>
+            <div className="text-white font-semibold text-lg">{satellites.length}</div>
+          </div>
+          <div className="col-span-2 bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Release Gap</div>
+            <div className="text-white font-semibold">{stack.releaseTimeGap}s</div>
+          </div>
+          <div className="col-span-2 bg-slate-800 border border-slate-600 rounded-lg p-3">
+            <div className="text-slate-400 text-xs mb-1">Start Time</div>
+            <div className="text-white font-semibold">{stack.releaseStartTime.toLocaleString()}</div>
+          </div>
+        </div>
+      </div>
+
+      <h3 className="text-xl font-semibold mb-4 text-white">Satellites</h3>
+      
+      {/* Render each depth layer */}
+      <div className="space-y-8">
+        {Array.from({ length: stack.depth }, (_, z) => (
+          <div key={z} className="border border-slate-600 rounded-lg p-4 bg-slate-800">
+            <h4 className="text-sm font-semibold mb-3 text-slate-300">
+              Depth Layer {z + 1} (Z = {z})
+            </h4>
+            
+            {/* Grid for this depth layer */}
+            <div className="grid gap-2" style={{
+              gridTemplateColumns: `repeat(${stack.width}, minmax(0, 1fr))`
+            }}>
+              {Array.from({ length: stack.height }, (_, y) => 
+                Array.from({ length: stack.width }, (_, x) => {
+                  const satsAtPosition = getSatellitesAt(x, stack.height - 1 - y, z)
+                  
+                  // If no satellites, show empty cell
+                  if (satsAtPosition.length === 0) {
+                    return (
+                      <div
+                        key={`${x}-${y}-${z}`}
+                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-900"
+                      />
+                    )
+                  }
+                  
+                  // If one WHOLE satellite, show as before
+                  if (satsAtPosition.length === 1 && satsAtPosition[0].type === 'WHOLE') {
+                    const satellite = satsAtPosition[0]
+                    const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
+                    
+                    return (
+                      <div
+                        key={`${x}-${y}-${z}`}
+                        onClick={() => handleSatelliteClick(satellite)}
+                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-2 relative transition-colors"
+                      >
+                        {/* Colored circle indicator */}
+                        <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
+                        
+                        <div className="text-sm font-extrabold text-slate-400 drop-shadow mb-1">
+                          Coordinates: ({x},{stack.height - 1 - y},{z})
+                        </div>
+                        
+                        <div className="text-xs text-slate-400 mb-2">
+                          <span className="font-semibold">Release Expected: </span>
+                          <span className="font-bold text-slate-300">
+                            {satellite.scheduledReleaseAt.toLocaleTimeString()}
+                          </span>
+                        </div>
+                        
+                        {bracketPoints.length > 0 && (
+                          <div className="grid grid-cols-2 gap-1 w-full">
+                            {bracketPoints.map((bp, idx) => (
+                              <div key={bp.id} className="bg-slate-900 bg-opacity-70 rounded px-1 py-1 text-center">
+                                <div className="text-sm text-amber-300 font-extrabold">
+                                  {bp.voltage.toFixed(1)}V
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }
+                  
+                  // If split satellites, show them as grid
+                  const isHalf = satsAtPosition[0].type === 'HALF'
+                  const gridCols = isHalf ? 2 : 2 // 2x1 for HALF, 2x2 for QUARTER
+                  const gridRows = isHalf ? 1 : 2
+                  
+                  return (
+                    <div
+                      key={`${x}-${y}-${z}`}
+                      className="aspect-square rounded-md border-2 border-slate-600 bg-slate-800 p-1 relative flex flex-col"
+                    >
+                      {/* Colored circle indicator */}
+                      <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)} z-10`} />
+                      
+                      {/* Coordinates */}
+                      <div className="text-xs font-bold text-slate-400 drop-shadow mb-1 text-center">
+                        Coordinates: ({x},{stack.height - 1 - y},{z})
+                      </div>
+                      
+                      <div className="grid gap-1 flex-1" style={{
+                        gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
+                        gridTemplateRows: `repeat(${gridRows}, 1fr)`
+                      }}>
+                        {satsAtPosition.map((sat) => {
+                          const bracketPoints = store.getBracketPointsForSatellite(sat.id)
+                          return (
+                            <div
+                              key={sat.id}
+                              onClick={() => handleSatelliteClick(sat)}
+                              className="bg-slate-700 hover:bg-slate-600 cursor-pointer rounded flex flex-col items-center justify-center p-1 transition-colors"
+                            >
+                              {bracketPoints.length > 0 && (
+                                <div className="grid grid-cols-2 gap-0.5 w-full h-full">
+                                  {bracketPoints.map((bp) => (
+                                    <div key={bp.id} className="bg-slate-900 bg-opacity-70 rounded flex items-center justify-center">
+                                      <div className="text-amber-300 font-bold" style={{ fontSize: '0.6rem' }}>
+                                        {bp.voltage.toFixed(1)}V
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })
+              ).flat()}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Split Modal */}
+      {selectedSatellite && (
+        <SatelliteSplitModal
+          satellite={selectedSatellite}
+          onSplit={handleSplit}
+          onClose={() => setSelectedSatellite(null)}
+        />
+      )}
+
+      {/* Legend */}
+      <div className="mt-6 pt-4 border-t border-slate-600">
+        <h4 className="text-sm font-semibold mb-2 text-white">Status Legend:</h4>
+        <div className="flex flex-wrap gap-3 text-xs text-slate-200">
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 bg-slate-500 rounded"></div>
+            <span>Pending</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 bg-blue-600 rounded"></div>
+            <span>Scheduled</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 bg-amber-500 rounded"></div>
+            <span>Releasing</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 bg-emerald-600 rounded"></div>
+            <span>Released</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 bg-red-600 rounded"></div>
+            <span>Failed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

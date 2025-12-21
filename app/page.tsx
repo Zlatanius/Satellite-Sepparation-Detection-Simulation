@@ -1,65 +1,110 @@
-import Image from "next/image";
+'use client'
+
+import { useState, useEffect } from 'react'
+import StackForm from '@/components/StackForm'
+import SatelliteGrid from '@/components/SatelliteGrid'
+import Stack3DView from '@/components/Stack3DView'
+import BracketPointOverview from '@/components/BracketPointOverview'
+import { Stack, Satellite } from '@/types/models'
+import { store } from '@/lib/store'
 
 export default function Home() {
+  const [currentStack, setCurrentStack] = useState<Stack | null>(null)
+  const [satellites, setSatellites] = useState<Satellite[]>([])
+  
+  // Load existing data from localStorage on mount
+  useEffect(() => {
+    const stacks = store.getAllStacks()
+    if (stacks.length > 0) {
+      const lastStack = stacks[stacks.length - 1]
+      setCurrentStack(lastStack)
+      setSatellites(store.getSatellitesByStack(lastStack.id))
+    }
+  }, [])
+
+  const handleSaveStack = (stack: Stack) => {
+    // Save stack to in-memory store
+    store.createStack(stack)
+    
+    // Generate satellites for this stack
+    const generatedSatellites = store.generateSatellitesForStack(stack)
+    
+    // Update UI state
+    setCurrentStack(stack)
+    setSatellites(generatedSatellites)
+  }
+
+  const handleSatellitesUpdate = () => {
+    if (currentStack) {
+      // Refresh satellites from store
+      const updatedSatellites = store.getSatellitesByStack(currentStack.id)
+      setSatellites(updatedSatellites)
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-gradient-to-br from-slate-800 to-slate-900 py-8 px-4">
+      <div className="max-w-7xl mx-auto">
+        <header className="mb-8">
+          <h1 className="text-4xl font-bold text-white mb-2">
+            Satellite Release System
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-slate-300">
+            Define a stack and view all satellites in the configuration
           </p>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div>
+            <StackForm onSave={handleSaveStack} />
+          </div>
+
+          <div>
+            {currentStack && satellites.length > 0 ? (
+              <Stack3DView stack={currentStack} satellites={satellites} />
+            ) : (
+              <div className="bg-slate-700 rounded-lg shadow-xl p-8 text-center border border-slate-600">
+                <div className="text-slate-400 mb-4">
+                  <svg
+                    className="w-16 h-16 mx-auto"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                    />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-semibold text-white mb-2">
+                  No Stack Created Yet
+                </h3>
+                <p className="text-slate-300">
+                  Create a stack using the form to see the satellite grid
+                </p>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        {currentStack && satellites.length > 0 && (
+          <>
+            <div className="mt-8">
+              <BracketPointOverview stack={currentStack} satellites={satellites} />
+            </div>
+            <div className="mt-8">
+              <SatelliteGrid 
+                stack={currentStack} 
+                satellites={satellites}
+                onSatellitesUpdate={handleSatellitesUpdate}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
-  );
+  )
 }

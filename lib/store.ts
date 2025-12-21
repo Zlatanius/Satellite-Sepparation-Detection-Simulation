@@ -1,0 +1,269 @@
+// In-memory store for stacks and satellites
+import { Stack, Satellite, BracketPoint, SatelliteStatus, SatelliteType } from '@/types/models'
+
+class InMemoryStore {
+  private stacks: Map<string, Stack> = new Map()
+  private satellites: Map<string, Satellite> = new Map()
+  private bracketPoints: Map<string, BracketPoint> = new Map()
+  
+  constructor() {
+    // Load data from localStorage on initialization
+    if (typeof window !== 'undefined') {
+      this.loadFromLocalStorage()
+    }
+  }
+  
+  // Save to localStorage
+  private saveToLocalStorage() {
+    if (typeof window === 'undefined') return
+    
+    try {
+      const data = {
+        stacks: Array.from(this.stacks.entries()),
+        satellites: Array.from(this.satellites.entries()),
+        bracketPoints: Array.from(this.bracketPoints.entries()),
+      }
+      localStorage.setItem('satellite-release-data', JSON.stringify(data))
+    } catch (error) {
+      console.error('Failed to save to localStorage:', error)
+    }
+  }
+  
+  // Load from localStorage
+  private loadFromLocalStorage() {
+    if (typeof window === 'undefined') return
+    
+    try {
+      const stored = localStorage.getItem('satellite-release-data')
+      if (!stored) return
+      
+      const data = JSON.parse(stored)
+      
+      // Restore stacks with Date objects
+      if (data.stacks) {
+        this.stacks = new Map(data.stacks.map(([key, stack]: [string, any]) => [
+          key,
+          {
+            ...stack,
+            createdAt: new Date(stack.createdAt),
+            releaseStartTime: new Date(stack.releaseStartTime),
+          }
+        ]))
+      }
+      
+      // Restore satellites with Date objects
+      if (data.satellites) {
+        this.satellites = new Map(data.satellites.map(([key, sat]: [string, any]) => [
+          key,
+          {
+            ...sat,
+            scheduledReleaseAt: new Date(sat.scheduledReleaseAt),
+          }
+        ]))
+      }
+      
+      // Restore bracket points
+      if (data.bracketPoints) {
+        this.bracketPoints = new Map(data.bracketPoints)
+      }
+    } catch (error) {
+      console.error('Failed to load from localStorage:', error)
+    }
+  }
+
+  // Stack operations
+  createStack(stack: Stack): Stack {
+    this.stacks.set(stack.id, stack)
+    this.saveToLocalStorage()
+    return stack
+  }
+
+  getStack(id: string): Stack | undefined {
+    return this.stacks.get(id)
+  }
+
+  getAllStacks(): Stack[] {
+    return Array.from(this.stacks.values())
+  }
+
+  deleteStack(id: string): boolean {
+    // Delete associated satellites
+    const satellites = this.getSatellitesByStack(id)
+    satellites.forEach(sat => this.satellites.delete(sat.id))
+    const result = this.stacks.delete(id)
+    this.saveToLocalStorage()
+    return result
+  }
+
+  // Satellite operations
+  createSatellite(satellite: Satellite): Satellite {
+    this.satellites.set(satellite.id, satellite)
+    this.saveToLocalStorage()
+    return satellite
+  }
+
+  getSatellite(id: string): Satellite | undefined {
+    return this.satellites.get(id)
+  }
+
+  getSatellitesByStack(stackId: string): Satellite[] {
+    return Array.from(this.satellites.values()).filter(sat => sat.stackId === stackId)
+  }
+
+  getAllSatellites(): Satellite[] {
+    return Array.from(this.satellites.values())
+  }
+
+  // BracketPoint operations
+  createBracketPoint(bracketPoint: BracketPoint): BracketPoint {
+    this.bracketPoints.set(bracketPoint.id, bracketPoint)
+    this.saveToLocalStorage()
+    return bracketPoint
+  }
+
+  getBracketPoint(id: string): BracketPoint | undefined {
+    return this.bracketPoints.get(id)
+  }
+  
+  updateBracketPoint(id: string, voltage: number): BracketPoint | undefined {
+    const bp = this.bracketPoints.get(id)
+    if (bp) {
+      bp.voltage = voltage
+      this.bracketPoints.set(id, bp)
+      this.saveToLocalStorage()
+    }
+    return bp
+  }
+
+  // Generate satellites for a stack based on dimensions
+  generateSatellitesForStack(stack: Stack): Satellite[] {
+    const satellites: Satellite[] = []
+    
+    // Create BracketPoints for each vertical column (x, z position)
+    // Each column has 4 BracketPoints shared by all satellites in that column
+    const columnBracketPoints = new Map<string, string[]>()
+    
+    for (let x = 0; x < stack.width; x++) {
+      for (let z = 0; z < stack.depth; z++) {
+        const columnKey = `${x}-${z}`
+        const bracketPointIds: string[] = []
+        
+        // Create 4 BracketPoints for this vertical column
+        for (let i = 0; i < 4; i++) {
+          const bracketPoint: BracketPoint = {
+            id: `bp-${stack.id}-${x}-${z}-${i}`,
+            voltage: stack.initialVoltage,
+            initialVoltage: stack.initialVoltage,
+          }
+          this.createBracketPoint(bracketPoint)
+          bracketPointIds.push(bracketPoint.id)
+        }
+        
+        columnBracketPoints.set(columnKey, bracketPointIds)
+      }
+    }
+    
+    // Create satellites starting from top layer (highest Y), corner position
+    // Release order: top to bottom, one by one with 5 second intervals
+    let releaseOrder = 0
+    const releaseInterval = 5 // 5 seconds between releases
+    
+    // Start from top layer (y = height - 1) down to bottom (y = 0)
+    for (let y = stack.height - 1; y >= 0; y--) {
+      for (let x = 0; x < stack.width; x++) {
+        for (let z = 0; z < stack.depth; z++) {
+          const columnKey = `${x}-${z}`
+          const bracketPointIds = columnBracketPoints.get(columnKey) || []
+          
+          const satellite: Satellite = {
+            id: `sat-${stack.id}-${x}-${y}-${z}`,
+            stackId: stack.id,
+            bracketPointIds: bracketPointIds,
+            type: SatelliteType.WHOLE,
+            splitPosition: 1,
+            positionX: x,
+            positionY: y,
+            positionZ: z,
+            scheduledReleaseAt: new Date(stack.releaseStartTime.getTime() + (releaseOrder * releaseInterval * 1000)),
+            status: SatelliteStatus.PENDING,
+          }
+          this.createSatellite(satellite)
+          satellites.push(satellite)
+          releaseOrder++
+        }
+      }
+    }
+    
+    return satellites
+  }
+  
+  // Get all bracket points for a satellite
+  getBracketPointsForSatellite(satelliteId: string): BracketPoint[] {
+    const satellite = this.getSatellite(satelliteId)
+    if (!satellite) return []
+    
+    return satellite.bracketPointIds
+      .map(id => this.getBracketPoint(id))
+      .filter((bp): bp is BracketPoint => bp !== undefined)
+  }
+
+  // Split a satellite into halves or quarters
+  splitSatellite(satelliteId: string, splitType: 'HALF' | 'QUARTER'): Satellite[] {
+    const satellite = this.getSatellite(satelliteId)
+    if (!satellite) return []
+    
+    // Remove the original satellite
+    this.satellites.delete(satelliteId)
+    
+    const newSatellites: Satellite[] = []
+    const count = splitType === 'HALF' ? 2 : 4
+    
+    for (let i = 0; i < count; i++) {
+      const newSatellite: Satellite = {
+        ...satellite,
+        id: `${satelliteId}-split-${i}`,
+        type: splitType === 'HALF' ? SatelliteType.HALF : SatelliteType.QUARTER,
+        splitPosition: i + 1,
+      }
+      this.createSatellite(newSatellite)
+      newSatellites.push(newSatellite)
+    }
+    
+    this.saveToLocalStorage()
+    return newSatellites
+  }
+  
+  // Merge split satellites back into a whole satellite
+  mergeSatellites(satelliteIds: string[]): Satellite | null {
+    if (satelliteIds.length === 0) return null
+    
+    const firstSat = this.getSatellite(satelliteIds[0])
+    if (!firstSat) return null
+    
+    // Remove all split satellites
+    satelliteIds.forEach(id => this.satellites.delete(id))
+    
+    // Create a new whole satellite
+    const mergedSatellite: Satellite = {
+      ...firstSat,
+      id: firstSat.id.split('-split-')[0], // Remove split suffix
+      type: SatelliteType.WHOLE,
+      splitPosition: 1,
+    }
+    
+    this.createSatellite(mergedSatellite)
+    this.saveToLocalStorage()
+    return mergedSatellite
+  }
+
+  // Clear all data
+  clear(): void {
+    this.stacks.clear()
+    this.satellites.clear()
+    this.bracketPoints.clear()
+    this.saveToLocalStorage()
+  }
+}
+
+// Export singleton instance
+export const store = new InMemoryStore()
