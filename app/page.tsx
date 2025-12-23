@@ -5,6 +5,7 @@ import StackForm from '@/components/StackForm'
 import SatelliteGrid from '@/components/SatelliteGrid'
 import Stack3DView from '@/components/Stack3DView'
 import BracketPointOverview from '@/components/BracketPointOverview'
+import VoltageChart from '@/components/VoltageChart'
 import { Stack, Satellite } from '@/types/models'
 import { store } from '@/lib/store'
 
@@ -13,6 +14,7 @@ export default function Home() {
   const [currentStack, setCurrentStack] = useState<Stack | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [isAutoReleasing, setIsAutoReleasing] = useState(false)
+  const [isAutoReleasingWithError, setIsAutoReleasingWithError] = useState(false)
   const [currentVoltageStep, setCurrentVoltageStep] = useState(0)
   const [updateTrigger, setUpdateTrigger] = useState(0) // Force re-render trigger
   const [bracketPointQueue, setBracketPointQueue] = useState<Array<{bpId: string, voltage: number}>>([]) // Queue of bracket points to update
@@ -70,15 +72,65 @@ export default function Home() {
     
     setBracketPointQueue(queue)
   }, [isAutoReleasing, currentStack, bracketPointQueue.length])
+
+  // Build bracket point queue with errors when auto-release with error starts
+  useEffect(() => {
+    if (!isAutoReleasingWithError || !currentStack || bracketPointQueue.length > 0) return
+    
+    // Build a queue of all bracket points to update, layer by layer
+    const queue: Array<{bpId: string, voltage: number}> = []
+    
+    // Start from top layer (y = height - 1) down to bottom (y = 0)
+    for (let y = currentStack.height - 1; y >= 0; y--) {
+      const voltage = currentStack.initialVoltage / (y + 1)
+      const bpIds = store.getBracketPointIdsForLayer(currentStack.id, y)
+      
+      // Skip random bracket points on upper layers (not the bottom layer y = 0)
+      if (y > 0) {
+        // Skip a random pair of bracket points (2 random points)
+        const skipCount = 2
+        const indicesToSkip = new Set<number>()
+        
+        while (indicesToSkip.size < Math.min(skipCount, bpIds.length)) {
+          const randomIndex = Math.floor(Math.random() * bpIds.length)
+          indicesToSkip.add(randomIndex)
+        }
+        
+        // Add bracket points to queue, skipping the random ones
+        bpIds.forEach((bpId, index) => {
+          if (!indicesToSkip.has(index)) {
+            queue.push({ bpId, voltage })
+          }
+        })
+      } else {
+        // For bottom layer (y = 0), add all bracket points
+        bpIds.forEach(bpId => {
+          queue.push({ bpId, voltage })
+        })
+      }
+    }
+    
+    setBracketPointQueue(queue)
+  }, [isAutoReleasingWithError, currentStack, bracketPointQueue.length])
   
   // Auto-release functionality - updates 4 bracket points at a time (on the same Y layer)
   useEffect(() => {
-    if (!isAutoReleasing || bracketPointQueue.length === 0) return
+    const isAnyAutoReleasing = isAutoReleasing || isAutoReleasingWithError
+    
+    if (!isAnyAutoReleasing || bracketPointQueue.length === 0) {
+      // If auto-release is stopped or queue is empty, don't start the interval
+      if (!isAnyAutoReleasing && bracketPointQueue.length > 0) {
+        // Clean up the queue when stopping
+        setBracketPointQueue([])
+      }
+      return
+    }
 
     const interval = setInterval(() => {
       setBracketPointQueue((prevQueue) => {
-        if (prevQueue.length === 0) {
+        if (prevQueue.length === 0 || !isAnyAutoReleasing) {
           setIsAutoReleasing(false)
+          setIsAutoReleasingWithError(false)
           return []
         }
         
@@ -95,12 +147,18 @@ export default function Home() {
         // Refresh UI
         handleSatellitesUpdate()
         
+        // If no more items remain, stop auto-release
+        if (remaining.length === 0) {
+          setIsAutoReleasing(false)
+          setIsAutoReleasingWithError(false)
+        }
+        
         return remaining
       })
     }, 1000) // 1 second between each batch of 4 bracket points
 
     return () => clearInterval(interval)
-  }, [isAutoReleasing, bracketPointQueue.length, handleSatellitesUpdate])
+  }, [isAutoReleasing, isAutoReleasingWithError, bracketPointQueue.length, handleSatellitesUpdate])
 
   const handleStartAutoRelease = () => {
     if (!currentStack) return
@@ -114,7 +172,25 @@ export default function Home() {
       // Start auto-release
       setCurrentVoltageStep(0)
       setBracketPointQueue([]) // Clear queue so it rebuilds
+      setIsAutoReleasingWithError(false) // Stop error simulation if running
       setIsAutoReleasing(true)
+    }
+  }
+
+  const handleStartAutoReleaseWithError = () => {
+    if (!currentStack) return
+    
+    if (isAutoReleasingWithError) {
+      // Stop auto-release with error
+      setIsAutoReleasingWithError(false)
+      setCurrentVoltageStep(0)
+      setBracketPointQueue([])
+    } else {
+      // Start auto-release with error
+      setCurrentVoltageStep(0)
+      setBracketPointQueue([]) // Clear queue so it rebuilds
+      setIsAutoReleasing(false) // Stop normal simulation if running
+      setIsAutoReleasingWithError(true)
     }
   }
 
@@ -157,8 +233,20 @@ export default function Home() {
                     ? 'bg-red-600 text-white border-red-500 hover:bg-red-700'
                     : 'bg-green-600 text-white border-green-500 hover:bg-green-700'
                 }`}
+                disabled={isAutoReleasingWithError}
               >
-                {isAutoReleasing ? '⏸ Stop Auto Release' : '▶ Start Auto Release'}
+                {isAutoReleasing ? '⏸ Stop Auto Release' : '▶ Run Simulation'}
+              </button>
+              <button
+                onClick={handleStartAutoReleaseWithError}
+                className={`text-sm py-2 px-4 rounded-md transition-colors border ${
+                  isAutoReleasingWithError
+                    ? 'bg-red-600 text-white border-red-500 hover:bg-red-700'
+                    : 'bg-orange-600 text-white border-orange-500 hover:bg-orange-700'
+                }`}
+                disabled={isAutoReleasing}
+              >
+                {isAutoReleasingWithError ? '⏸ Stop Simulation' : '▶ Run Simulation with Error'}
               </button>
               <button
                 onClick={() => {
@@ -167,6 +255,7 @@ export default function Home() {
                     setCurrentStack(null)
                     setSatellites([])
                     setIsAutoReleasing(false)
+                    setIsAutoReleasingWithError(false)
                     setCurrentVoltageStep(0)
                     setBracketPointQueue([])
                   }
@@ -219,6 +308,9 @@ export default function Home() {
           <>
             <div className="mt-8">
               <BracketPointOverview key={`bp-overview-${updateTrigger}`} stack={currentStack} satellites={satellites} />
+            </div>
+            <div className="mt-8">
+              <VoltageChart key={`voltage-chart-${updateTrigger}`} stack={currentStack} satellites={satellites} />
             </div>
             <div className="mt-8">
               <SatelliteGrid 

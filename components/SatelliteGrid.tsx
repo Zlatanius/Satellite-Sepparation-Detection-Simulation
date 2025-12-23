@@ -147,7 +147,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
               </h4>
               
               {/* Grid for this height layer (X and Z axes) */}
-              <div className="grid gap-2" style={{
+              <div className="grid gap-1 max-w-2xl" style={{
                 gridTemplateColumns: `repeat(${stack.width}, minmax(0, 1fr))`
               }}>
                 {Array.from({ length: stack.depth }, (_, z) => 
@@ -159,7 +159,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                       return (
                         <div
                           key={`${x}-${y}-${z}`}
-                          className="aspect-square rounded-md border-2 border-slate-600 bg-slate-900"
+                          className="aspect-square rounded-md border border-slate-600 bg-slate-900"
                         />
                       )
                     }
@@ -174,62 +174,62 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                         <div
                           key={`${x}-${y}-${z}`}
                           onClick={() => handleSatelliteClick(satellite)}
-                          className="aspect-square rounded-md border-2 border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-2 relative transition-colors"
+                          className="aspect-square rounded-md border border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-1 relative transition-colors"
                         >
                           {/* Colored circle indicator */}
-                          <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
+                          <div className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
                           
-                          <div className="text-sm font-extrabold text-white drop-shadow mb-1">
+                          <div className="text-xs font-extrabold text-white drop-shadow mb-0.5">
                             {satellite.name}
                           </div>
                           
-                          <div className="text-xs text-slate-400 drop-shadow mb-1">
+                          <div style={{ fontSize: '0.6rem' }} className="text-slate-400 drop-shadow mb-0.5">
                             ({x},{y},{z})
                           </div>
                           
-                          <div className="text-xs text-blue-300 drop-shadow mb-1 font-bold">
+                          <div style={{ fontSize: '0.6rem' }} className="text-blue-300 drop-shadow mb-0.5 font-bold">
                             Release V: {getReleaseVoltage(satellite).toFixed(2)}V
                           </div>
                         
-                        <div className="text-xs text-slate-400 mb-1">
-                          <span className="font-semibold">Release Expected: </span>
+                        <div style={{ fontSize: '0.55rem' }} className="text-slate-400 mb-0.5">
+                          <span className="font-semibold">Release: </span>
                           <span className="font-bold text-slate-300">
                             {satellite.scheduledReleaseAt.toLocaleTimeString()}
                           </span>
                         </div>
                         
                         {allDetached && (
-                          <div className="text-xs bg-green-900 bg-opacity-70 border border-green-500 rounded px-2 py-1 mb-2">
-                            <span className="text-green-200 font-bold">🟢 Satellite DETACHED</span>
+                          <div style={{ fontSize: '0.55rem' }} className="bg-green-900 bg-opacity-70 border border-green-500 rounded px-1 py-0.5 mb-0.5">
+                            <span className="text-green-200 font-bold">🟢 DETACHED</span>
                           </div>
                         )}
                         
                         {bracketPoints.length > 0 && (
-                          <div className="grid grid-cols-2 gap-1 w-full">
-                            {bracketPoints.map((bp) => {
+                          <div className="grid grid-cols-2 gap-0.5 w-full">
+                            {bracketPoints.filter(bp => bp && bp.name).map((bp) => {
                               const releaseVoltage = getReleaseVoltage(satellite)
                               const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
                               return (
                                 <div 
                                   key={bp.id} 
-                                  className={`rounded px-1 py-1 text-center border ${
+                                  className={`rounded px-0.5 py-0.5 text-center border ${
                                     isDetached 
                                       ? 'bg-green-900 bg-opacity-70 border-green-500' 
                                       : 'bg-yellow-900 bg-opacity-70 border-yellow-500'
                                   }`}
                                 >
-                                  <div className="text-xs text-slate-300 font-semibold" title={bp.name}>
+                                  <div style={{ fontSize: '0.5rem' }} className="text-slate-300 font-semibold" title={bp.name}>
                                     {bp.name.split('-').pop()}
                                   </div>
-                                  <div className={`text-xs font-bold ${
+                                  <div style={{ fontSize: '0.5rem' }} className={`font-bold ${
                                     isDetached ? 'text-green-300' : 'text-yellow-300'
                                   }`}>
                                     {bp.voltage.toFixed(2)}V
                                   </div>
-                                  <div className={`text-xs font-bold ${
+                                  <div style={{ fontSize: '0.45rem' }} className={`font-bold ${
                                     isDetached ? 'text-green-300' : 'text-yellow-300'
                                   }`}>
-                                    {isDetached ? 'Detached' : 'Attached'}
+                                    {isDetached ? 'Det.' : 'Att.'}
                                   </div>
                                 </div>
                               )
@@ -248,33 +248,33 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                     return (
                       <div
                         key={`${x}-${y}-${z}`}
-                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-800 p-1 relative flex flex-col"
+                        className="aspect-square rounded-md border border-slate-600 bg-slate-800 p-0.5 relative flex flex-col"
                       >
                         {/* Colored circle indicator */}
-                        <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)} z-10`} />
+                        <div className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)} z-10`} />
                         
                         {/* Satellite Name and Coordinates */}
-                        <div className="text-xs font-bold text-white drop-shadow mb-0.5 text-center">
+                        <div style={{ fontSize: '0.55rem' }} className="font-bold text-white drop-shadow mb-0.5 text-center">
                           {satsAtPosition.length > 0 && satsAtPosition[0].name}
                         </div>
-                        <div className="text-xs text-slate-400 drop-shadow mb-0.5 text-center">
+                        <div style={{ fontSize: '0.5rem' }} className="text-slate-400 drop-shadow mb-0.5 text-center">
                           ({x},{y},{z})
                         </div>
                         
                         {/* Release Voltage */}
                         {satsAtPosition.length > 0 && (
-                          <div className="text-xs text-blue-300 drop-shadow mb-1 text-center font-bold">
+                          <div style={{ fontSize: '0.5rem' }} className="text-blue-300 drop-shadow mb-0.5 text-center font-bold">
                             Release V: {getReleaseVoltage(satsAtPosition[0]).toFixed(2)}V
                           </div>
                         )}
                       
                       {satsAtPosition.length > 0 && areAllBracketPointsDetached(satsAtPosition[0]) && (
-                        <div className="text-xs bg-green-900 bg-opacity-70 border border-green-500 rounded px-1 py-0.5 mb-1 text-center">
-                          <span className="font-bold text-green-200 text-xs">🟢 DETACHED</span>
+                        <div style={{ fontSize: '0.5rem' }} className="bg-green-900 bg-opacity-70 border border-green-500 rounded px-0.5 py-0.5 mb-0.5 text-center">
+                          <span className="font-bold text-green-200">🟢 DETACHED</span>
                         </div>
                       )}
                       
-                      <div className="grid gap-1 flex-1" style={{
+                      <div className="grid gap-0.5 flex-1" style={{
                         gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
                         gridTemplateRows: `repeat(${gridRows}, 1fr)`
                       }}>
@@ -284,11 +284,11 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                             <div
                               key={sat.id}
                               onClick={() => handleSatelliteClick(sat)}
-                              className="bg-slate-700 hover:bg-slate-600 cursor-pointer rounded flex flex-col items-center justify-center p-1 transition-colors"
+                              className="bg-slate-700 hover:bg-slate-600 cursor-pointer rounded flex flex-col items-center justify-center p-0.5 transition-colors"
                             >
                               {bracketPoints.length > 0 && (
                                 <div className="grid grid-cols-2 gap-0.5 w-full h-full">
-                                  {bracketPoints.map((bp) => {
+                                  {bracketPoints.filter(bp => bp && bp.name).map((bp) => {
                                     const releaseVoltage = getReleaseVoltage(sat)
                                     const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
                                     return (

@@ -41,11 +41,17 @@ export interface Satellite {
   releaseStateVoltage?: number // Voltage required for release (calculated as initialVoltage / (positionY + 1))
 }
 
+export interface VoltageHistoryEntry {
+  timestamp: Date
+  voltage: number
+}
+
 export interface BracketPoint {
   id: string
   name: string // Unique human-readable name for the bracket point
   voltage: number // Current voltage
   initialVoltage: number // Initial voltage when created
+  voltageHistory?: VoltageHistoryEntry[] // History of voltage changes over time
 }
 
 // Helper type for 3D position

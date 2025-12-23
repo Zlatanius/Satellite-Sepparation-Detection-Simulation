@@ -62,9 +62,21 @@ class InMemoryStore {
         ]))
       }
       
-      // Restore bracket points
+      // Restore bracket points with Date objects in voltage history
       if (data.bracketPoints) {
-        this.bracketPoints = new Map(data.bracketPoints)
+        this.bracketPoints = new Map(data.bracketPoints.map(([key, bp]: [string, any]) => [
+          key,
+          {
+            ...bp,
+            voltageHistory: bp.voltageHistory ? bp.voltageHistory.map((entry: any) => ({
+              ...entry,
+              timestamp: new Date(entry.timestamp)
+            })) : [{
+              timestamp: new Date(),
+              voltage: bp.voltage || bp.initialVoltage || 0
+            }]
+          }
+        ]))
       }
     } catch (error) {
       console.error('Failed to load from localStorage:', error)
@@ -129,6 +141,14 @@ class InMemoryStore {
     const bp = this.bracketPoints.get(id)
     if (bp) {
       bp.voltage = voltage
+      // Add to voltage history
+      if (!bp.voltageHistory) {
+        bp.voltageHistory = []
+      }
+      bp.voltageHistory.push({
+        timestamp: new Date(),
+        voltage: voltage
+      })
       this.bracketPoints.set(id, bp)
       this.saveToLocalStorage()
     }
@@ -161,6 +181,10 @@ class InMemoryStore {
             name: `BP-X${x}-Z${z}-${i + 1}`, // Column-based name (no Y)
             voltage: bracketPointVoltage,
             initialVoltage: bracketPointVoltage,
+            voltageHistory: [{
+              timestamp: new Date(),
+              voltage: bracketPointVoltage
+            }]
           }
           this.createBracketPoint(bracketPoint)
           bracketPointIds.push(bracketPoint.id)
