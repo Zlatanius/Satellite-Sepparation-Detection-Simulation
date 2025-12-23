@@ -59,7 +59,7 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
     columns.get(key)!.push(sat)
   })
   
-  // Get bracket points for each column (using first satellite in column since they share BPs)
+  // Get bracket points for each column (all satellites in column share same 4 BPs)
   const columnData: Array<{
     x: number
     z: number
@@ -67,6 +67,7 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
     bracketPoints: BracketPoint[]
   }> = Array.from(columns.entries()).map(([key, sats]) => {
     const [x, z] = key.split('-').map(Number)
+    // All satellites in this column share the same 4 bracket points
     const bracketPoints = sats.length > 0 ? store.getBracketPointsForSatellite(sats[0].id) : []
     return {
       x,
@@ -107,8 +108,8 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
 
       {/* Bracket Points List */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-white">Bracket Points by Vertical Column</h3>
-        <p className="text-slate-400 text-sm">Each column shows 4 bracket points shared by all satellites in that vertical position</p>
+        <h3 className="text-lg font-semibold text-white">Bracket Points by Satellite</h3>
+        <p className="text-slate-400 text-sm">Each satellite has its own 4 unique bracket points</p>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {columnData.map((column) => (
@@ -131,13 +132,13 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                {column.bracketPoints.map((bp, index) => (
+                {column.bracketPoints.map((bp) => (
                   <div 
                     key={bp.id}
                     className="bg-slate-900 border border-slate-700 rounded p-2"
                   >
-                    <div className="text-slate-400 text-xs mb-1">
-                      Point {index + 1}
+                    <div className="text-slate-400 text-xs mb-1 font-semibold">
+                      {bp.name}
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span className="text-white font-semibold text-lg">

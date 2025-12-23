@@ -139,42 +139,41 @@ class InMemoryStore {
   generateSatellitesForStack(stack: Stack): Satellite[] {
     const satellites: Satellite[] = []
     
-    // Create BracketPoints for each vertical column (x, z position)
-    // Each column has 4 BracketPoints shared by all satellites in that column
-    const columnBracketPoints = new Map<string, string[]>()
-    
     // Calculate initial bracket point voltage using formula: voltage / (height + 1)
     const bracketPointVoltage = stack.initialVoltage / (stack.height + 1)
-    
-    for (let x = 0; x < stack.width; x++) {
-      for (let z = 0; z < stack.depth; z++) {
-        const columnKey = `${x}-${z}`
-        const bracketPointIds: string[] = []
-        
-        // Create 4 BracketPoints for this vertical column
-        for (let i = 0; i < 4; i++) {
-          const bracketPoint: BracketPoint = {
-            id: `bp-${stack.id}-${x}-${z}-${i}`,
-            voltage: bracketPointVoltage,
-            initialVoltage: bracketPointVoltage,
-          }
-          this.createBracketPoint(bracketPoint)
-          bracketPointIds.push(bracketPoint.id)
-        }
-        
-        columnBracketPoints.set(columnKey, bracketPointIds)
-      }
-    }
     
     // Create satellites starting from top layer (highest Y), corner position
     // Release order: top to bottom, one by one with 5 second intervals
     let releaseOrder = 0
     const releaseInterval = 5 // 5 seconds between releases
     
+    // First, create 4 bracket points for each column (X, Z) - shared by all Y levels
+    const columnBracketPoints = new Map<string, string[]>()
+    for (let x = 0; x < stack.width; x++) {
+      for (let z = 0; z < stack.depth; z++) {
+        const columnKey = `${x}-${z}`
+        const bracketPointIds: string[] = []
+        
+        // Create 4 bracket points for this column (shared by all satellites in this column)
+        for (let i = 0; i < 4; i++) {
+          const bracketPoint: BracketPoint = {
+            id: `bp-${stack.id}-${x}-${z}-${i}`,
+            name: `BP-X${x}-Z${z}-${i + 1}`, // Column-based name (no Y)
+            voltage: bracketPointVoltage,
+            initialVoltage: bracketPointVoltage,
+          }
+          this.createBracketPoint(bracketPoint)
+          bracketPointIds.push(bracketPoint.id)
+        }
+        columnBracketPoints.set(columnKey, bracketPointIds)
+      }
+    }
+    
     // Start from top layer (y = height - 1) down to bottom (y = 0)
     for (let y = stack.height - 1; y >= 0; y--) {
       for (let x = 0; x < stack.width; x++) {
         for (let z = 0; z < stack.depth; z++) {
+          // Get the shared bracket points for this column
           const columnKey = `${x}-${z}`
           const bracketPointIds = columnBracketPoints.get(columnKey) || []
           
@@ -182,7 +181,7 @@ class InMemoryStore {
             id: `sat-${stack.id}-${x}-${y}-${z}`,
             name: `SAT-${String(releaseOrder + 1).padStart(3, '0')}`,
             stackId: stack.id,
-            bracketPointIds: bracketPointIds,
+            bracketPointIds: bracketPointIds, // Each satellite has its own 4 bracket points
             type: SatelliteType.WHOLE,
             splitPosition: 1,
             positionX: x,
@@ -280,6 +279,46 @@ class InMemoryStore {
     bracketPointIds.forEach(bpId => {
       this.updateBracketPoint(bpId, voltage)
     })
+  }
+  
+  // Update bracket points voltage for a specific Y layer
+  updateBracketPointsVoltageForLayer(stackId: string, yPosition: number, voltage: number): void {
+    const satellites = this.getSatellitesByStack(stackId)
+    const bracketPointIds = new Set<string>()
+    
+    // Collect bracket point IDs only for satellites at the specified Y position
+    satellites
+      .filter(sat => sat.positionY === yPosition)
+      .forEach(sat => {
+        sat.bracketPointIds.forEach(bpId => bracketPointIds.add(bpId))
+      })
+    
+    // Update voltage for this layer's bracket points
+    bracketPointIds.forEach(bpId => {
+      this.updateBracketPoint(bpId, voltage)
+    })
+  }
+  
+  // Get all bracket point IDs for a specific Y layer (ordered)
+  getBracketPointIdsForLayer(stackId: string, yPosition: number): string[] {
+    const satellites = this.getSatellitesByStack(stackId)
+    const bracketPointIds: string[] = []
+    
+    // Get satellites at this Y position, sorted by position
+    const layerSatellites = satellites
+      .filter(sat => sat.positionY === yPosition)
+      .sort((a, b) => {
+        // Sort by X then Z
+        if (a.positionX !== b.positionX) return a.positionX - b.positionX
+        return a.positionZ - b.positionZ
+      })
+    
+    // Collect all bracket point IDs in order
+    layerSatellites.forEach(sat => {
+      bracketPointIds.push(...sat.bracketPointIds)
+    })
+    
+    return bracketPointIds
   }
   
   // Get all bracket points for a stack

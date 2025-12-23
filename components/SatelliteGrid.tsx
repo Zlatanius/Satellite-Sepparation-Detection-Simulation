@@ -136,54 +136,60 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
 
       <h3 className="text-xl font-semibold mb-4 text-white">Satellites</h3>
       
-      {/* Render each depth layer */}
+      {/* Render each height layer (from top to bottom) */}
       <div className="space-y-8">
-        {Array.from({ length: stack.depth }, (_, z) => (
-          <div key={z} className="border border-slate-600 rounded-lg p-4 bg-slate-800">
-            <h4 className="text-sm font-semibold mb-3 text-slate-300">
-              Depth Layer {z + 1} (Z = {z})
-            </h4>
-            
-            {/* Grid for this depth layer */}
-            <div className="grid gap-2" style={{
-              gridTemplateColumns: `repeat(${stack.width}, minmax(0, 1fr))`
-            }}>
-              {Array.from({ length: stack.height }, (_, y) => 
-                Array.from({ length: stack.width }, (_, x) => {
-                  const satsAtPosition = getSatellitesAt(x, stack.height - 1 - y, z)
+        {Array.from({ length: stack.height }, (_, yIndex) => {
+          const y = stack.height - 1 - yIndex // Start from top (highest Y)
+          return (
+            <div key={y} className="border border-slate-600 rounded-lg p-4 bg-slate-800">
+              <h4 className="text-sm font-semibold mb-3 text-slate-300">
+                Height Layer {y + 1} (Y = {y})
+              </h4>
+              
+              {/* Grid for this height layer (X and Z axes) */}
+              <div className="grid gap-2" style={{
+                gridTemplateColumns: `repeat(${stack.width}, minmax(0, 1fr))`
+              }}>
+                {Array.from({ length: stack.depth }, (_, z) => 
+                  Array.from({ length: stack.width }, (_, x) => {
+                    const satsAtPosition = getSatellitesAt(x, y, z)
                   
-                  // If no satellites, show empty cell
-                  if (satsAtPosition.length === 0) {
-                    return (
-                      <div
-                        key={`${x}-${y}-${z}`}
-                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-900"
-                      />
-                    )
-                  }
-                  
-                  // If one WHOLE satellite, show as before
-                  if (satsAtPosition.length === 1 && satsAtPosition[0].type === 'WHOLE') {
-                    const satellite = satsAtPosition[0]
-                    const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
-                    const allDetached = areAllBracketPointsDetached(satellite)
+                    // If no satellites, show empty cell
+                    if (satsAtPosition.length === 0) {
+                      return (
+                        <div
+                          key={`${x}-${y}-${z}`}
+                          className="aspect-square rounded-md border-2 border-slate-600 bg-slate-900"
+                        />
+                      )
+                    }
                     
-                    return (
-                      <div
-                        key={`${x}-${y}-${z}`}
-                        onClick={() => handleSatelliteClick(satellite)}
-                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-2 relative transition-colors"
-                      >
-                        {/* Colored circle indicator */}
-                        <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
-                        
-                        <div className="text-sm font-extrabold text-white drop-shadow mb-1">
-                          {satellite.name}
-                        </div>
-                        
-                        <div className="text-xs text-slate-400 drop-shadow mb-1">
-                          ({x},{stack.height - 1 - y},{z})
-                        </div>
+                    // If one WHOLE satellite, show as before
+                    if (satsAtPosition.length === 1 && satsAtPosition[0].type === 'WHOLE') {
+                      const satellite = satsAtPosition[0]
+                      const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
+                      const allDetached = areAllBracketPointsDetached(satellite)
+                      
+                      return (
+                        <div
+                          key={`${x}-${y}-${z}`}
+                          onClick={() => handleSatelliteClick(satellite)}
+                          className="aspect-square rounded-md border-2 border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-2 relative transition-colors"
+                        >
+                          {/* Colored circle indicator */}
+                          <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
+                          
+                          <div className="text-sm font-extrabold text-white drop-shadow mb-1">
+                            {satellite.name}
+                          </div>
+                          
+                          <div className="text-xs text-slate-400 drop-shadow mb-1">
+                            ({x},{y},{z})
+                          </div>
+                          
+                          <div className="text-xs text-blue-300 drop-shadow mb-1 font-bold">
+                            Release V: {getReleaseVoltage(satellite).toFixed(2)}V
+                          </div>
                         
                         <div className="text-xs text-slate-400 mb-1">
                           <span className="font-semibold">Release Expected: </span>
@@ -200,7 +206,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                         
                         {bracketPoints.length > 0 && (
                           <div className="grid grid-cols-2 gap-1 w-full">
-                            {bracketPoints.map((bp, idx) => {
+                            {bracketPoints.map((bp) => {
                               const releaseVoltage = getReleaseVoltage(satellite)
                               const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
                               return (
@@ -212,7 +218,14 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                                       : 'bg-yellow-900 bg-opacity-70 border-yellow-500'
                                   }`}
                                 >
-                                  <div className="text-xs text-slate-300 font-semibold">BP{idx + 1}</div>
+                                  <div className="text-xs text-slate-300 font-semibold" title={bp.name}>
+                                    {bp.name.split('-').pop()}
+                                  </div>
+                                  <div className={`text-xs font-bold ${
+                                    isDetached ? 'text-green-300' : 'text-yellow-300'
+                                  }`}>
+                                    {bp.voltage.toFixed(2)}V
+                                  </div>
                                   <div className={`text-xs font-bold ${
                                     isDetached ? 'text-green-300' : 'text-yellow-300'
                                   }`}>
@@ -227,26 +240,33 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                     )
                   }
                   
-                  // If split satellites, show them as grid
-                  const isHalf = satsAtPosition[0].type === 'HALF'
-                  const gridCols = isHalf ? 2 : 2 // 2x1 for HALF, 2x2 for QUARTER
-                  const gridRows = isHalf ? 1 : 2
-                  
-                  return (
-                    <div
-                      key={`${x}-${y}-${z}`}
-                      className="aspect-square rounded-md border-2 border-slate-600 bg-slate-800 p-1 relative flex flex-col"
-                    >
-                      {/* Colored circle indicator */}
-                      <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)} z-10`} />
-                      
-                      {/* Satellite Name and Coordinates */}
-                      <div className="text-xs font-bold text-white drop-shadow mb-0.5 text-center">
-                        {satsAtPosition.length > 0 && satsAtPosition[0].name}
-                      </div>
-                      <div className="text-xs text-slate-400 drop-shadow mb-1 text-center">
-                        ({x},{stack.height - 1 - y},{z})
-                      </div>
+                    // If split satellites, show them as grid
+                    const isHalf = satsAtPosition[0].type === 'HALF'
+                    const gridCols = isHalf ? 2 : 2 // 2x1 for HALF, 2x2 for QUARTER
+                    const gridRows = isHalf ? 1 : 2
+                    
+                    return (
+                      <div
+                        key={`${x}-${y}-${z}`}
+                        className="aspect-square rounded-md border-2 border-slate-600 bg-slate-800 p-1 relative flex flex-col"
+                      >
+                        {/* Colored circle indicator */}
+                        <div className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)} z-10`} />
+                        
+                        {/* Satellite Name and Coordinates */}
+                        <div className="text-xs font-bold text-white drop-shadow mb-0.5 text-center">
+                          {satsAtPosition.length > 0 && satsAtPosition[0].name}
+                        </div>
+                        <div className="text-xs text-slate-400 drop-shadow mb-0.5 text-center">
+                          ({x},{y},{z})
+                        </div>
+                        
+                        {/* Release Voltage */}
+                        {satsAtPosition.length > 0 && (
+                          <div className="text-xs text-blue-300 drop-shadow mb-1 text-center font-bold">
+                            Release V: {getReleaseVoltage(satsAtPosition[0]).toFixed(2)}V
+                          </div>
+                        )}
                       
                       {satsAtPosition.length > 0 && areAllBracketPointsDetached(satsAtPosition[0]) && (
                         <div className="text-xs bg-green-900 bg-opacity-70 border border-green-500 rounded px-1 py-0.5 mb-1 text-center">
@@ -268,7 +288,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                             >
                               {bracketPoints.length > 0 && (
                                 <div className="grid grid-cols-2 gap-0.5 w-full h-full">
-                                  {bracketPoints.map((bp, idx) => {
+                                  {bracketPoints.map((bp) => {
                                     const releaseVoltage = getReleaseVoltage(sat)
                                     const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
                                     return (
@@ -279,15 +299,24 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                                             ? 'bg-green-900 bg-opacity-70 border-green-500' 
                                             : 'bg-yellow-900 bg-opacity-70 border-yellow-500'
                                         }`}
+                                        title={`${bp.name} - ${bp.voltage.toFixed(2)}V`}
                                       >
                                         <div className="text-slate-300 font-semibold" style={{ fontSize: '0.45rem' }}>
-                                          BP{idx + 1}
+                                          {bp.name.split('-').pop()}
                                         </div>
                                         <div 
                                           className={`font-bold ${
                                             isDetached ? 'text-green-300' : 'text-yellow-300'
                                           }`} 
-                                          style={{ fontSize: '0.5rem' }}
+                                          style={{ fontSize: '0.45rem' }}
+                                        >
+                                          {bp.voltage.toFixed(2)}V
+                                        </div>
+                                        <div 
+                                          className={`font-bold ${
+                                            isDetached ? 'text-green-300' : 'text-yellow-300'
+                                          }`} 
+                                          style={{ fontSize: '0.45rem' }}
                                         >
                                           {isDetached ? 'Det.' : 'Att.'}
                                         </div>
@@ -299,14 +328,15 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                             </div>
                           )
                         })}
+                        </div>
                       </div>
-                    </div>
-                  )
-                })
-              ).flat()}
+                    )
+                  })
+                ).flat()}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* Split Modal */}

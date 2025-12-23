@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import StackForm from '@/components/StackForm'
 import SatelliteGrid from '@/components/SatelliteGrid'
 import Stack3DView from '@/components/Stack3DView'
@@ -14,6 +14,8 @@ export default function Home() {
   const [satellites, setSatellites] = useState<Satellite[]>([])
   const [isAutoReleasing, setIsAutoReleasing] = useState(false)
   const [currentVoltageStep, setCurrentVoltageStep] = useState(0)
+  const [updateTrigger, setUpdateTrigger] = useState(0) // Force re-render trigger
+  const [bracketPointQueue, setBracketPointQueue] = useState<Array<{bpId: string, voltage: number}>>([]) // Queue of bracket points to update
   
   // Load existing data from localStorage on mount
   useEffect(() => {
@@ -38,45 +40,67 @@ export default function Home() {
     setSatellites(generatedSatellites)
   }
 
-  const handleSatellitesUpdate = () => {
+  const handleSatellitesUpdate = useCallback(() => {
     if (currentStack) {
       // Refresh satellites from store
       const updatedSatellites = store.getSatellitesByStack(currentStack.id)
       setSatellites(updatedSatellites)
+      // Force re-render of all components
+      setUpdateTrigger(prev => prev + 1)
     }
-  }
+  }, [currentStack])
 
-  // Auto-release functionality - increases voltage every 5 seconds
+  // Build bracket point queue when auto-release starts
   useEffect(() => {
-    if (!isAutoReleasing || !currentStack) return
+    if (!isAutoReleasing || !currentStack || bracketPointQueue.length > 0) return
+    
+    // Build a queue of all bracket points to update, layer by layer
+    const queue: Array<{bpId: string, voltage: number}> = []
+    
+    // Start from top layer (y = height - 1) down to bottom (y = 0)
+    for (let y = currentStack.height - 1; y >= 0; y--) {
+      const voltage = currentStack.initialVoltage / (y + 1)
+      const bpIds = store.getBracketPointIdsForLayer(currentStack.id, y)
+      
+      // Add each bracket point to the queue
+      bpIds.forEach(bpId => {
+        queue.push({ bpId, voltage })
+      })
+    }
+    
+    setBracketPointQueue(queue)
+  }, [isAutoReleasing, currentStack, bracketPointQueue.length])
+  
+  // Auto-release functionality - updates 4 bracket points at a time (on the same Y layer)
+  useEffect(() => {
+    if (!isAutoReleasing || bracketPointQueue.length === 0) return
 
     const interval = setInterval(() => {
-      setCurrentVoltageStep((prevStep) => {
-        const nextStep = prevStep + 1
-        
-        // Calculate voltage: initialVoltage / (height + 1 - step)
-        // This increases voltage progressively
-        const denominator = Math.max(1, currentStack.height + 1 - nextStep)
-        const newVoltage = currentStack.initialVoltage / denominator
-        
-        // Update all bracket points
-        store.updateAllBracketPointsVoltage(currentStack.id, newVoltage)
-        
-        // Refresh satellites to show updates
-        handleSatellitesUpdate()
-        
-        // Stop when we've gone through all height levels
-        if (nextStep >= currentStack.height + 1) {
+      setBracketPointQueue((prevQueue) => {
+        if (prevQueue.length === 0) {
           setIsAutoReleasing(false)
-          return 0
+          return []
         }
         
-        return nextStep
+        // Get the first 4 bracket points from the queue (all on same Y layer)
+        const batchSize = Math.min(4, prevQueue.length)
+        const currentBatch = prevQueue.slice(0, batchSize)
+        const remaining = prevQueue.slice(batchSize)
+        
+        // Update all 4 bracket points simultaneously
+        currentBatch.forEach(item => {
+          store.updateBracketPoint(item.bpId, item.voltage)
+        })
+        
+        // Refresh UI
+        handleSatellitesUpdate()
+        
+        return remaining
       })
-    }, 5000) // 5 seconds
+    }, 1000) // 1 second between each batch of 4 bracket points
 
     return () => clearInterval(interval)
-  }, [isAutoReleasing, currentStack])
+  }, [isAutoReleasing, bracketPointQueue.length, handleSatellitesUpdate])
 
   const handleStartAutoRelease = () => {
     if (!currentStack) return
@@ -85,9 +109,11 @@ export default function Home() {
       // Stop auto-release
       setIsAutoReleasing(false)
       setCurrentVoltageStep(0)
+      setBracketPointQueue([])
     } else {
       // Start auto-release
       setCurrentVoltageStep(0)
+      setBracketPointQueue([]) // Clear queue so it rebuilds
       setIsAutoReleasing(true)
     }
   }
@@ -142,6 +168,7 @@ export default function Home() {
                     setSatellites([])
                     setIsAutoReleasing(false)
                     setCurrentVoltageStep(0)
+                    setBracketPointQueue([])
                   }
                 }}
                 className="text-sm bg-slate-700 text-slate-300 py-2 px-4 rounded-md hover:bg-slate-600 hover:text-white transition-colors border border-slate-600"
@@ -184,17 +211,18 @@ export default function Home() {
           </div>
         ) : (
           <div>
-            <Stack3DView stack={currentStack} satellites={satellites} />
+            <Stack3DView key={`3dview-${updateTrigger}`} stack={currentStack} satellites={satellites} />
           </div>
         )}
 
         {currentStack && satellites.length > 0 && (
           <>
             <div className="mt-8">
-              <BracketPointOverview stack={currentStack} satellites={satellites} />
+              <BracketPointOverview key={`bp-overview-${updateTrigger}`} stack={currentStack} satellites={satellites} />
             </div>
             <div className="mt-8">
               <SatelliteGrid 
+                key={`sat-grid-${updateTrigger}`}
                 stack={currentStack} 
                 satellites={satellites}
                 onSatellitesUpdate={handleSatellitesUpdate}

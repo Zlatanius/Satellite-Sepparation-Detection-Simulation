@@ -43,6 +43,7 @@ export interface Satellite {
 
 export interface BracketPoint {
   id: string
+  name: string // Unique human-readable name for the bracket point
   voltage: number // Current voltage
   initialVoltage: number // Initial voltage when created
 }
