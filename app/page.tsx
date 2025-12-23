@@ -12,6 +12,8 @@ export default function Home() {
   const [mounted, setMounted] = useState(false)
   const [currentStack, setCurrentStack] = useState<Stack | null>(null)
   const [satellites, setSatellites] = useState<Satellite[]>([])
+  const [isAutoReleasing, setIsAutoReleasing] = useState(false)
+  const [currentVoltageStep, setCurrentVoltageStep] = useState(0)
   
   // Load existing data from localStorage on mount
   useEffect(() => {
@@ -41,6 +43,52 @@ export default function Home() {
       // Refresh satellites from store
       const updatedSatellites = store.getSatellitesByStack(currentStack.id)
       setSatellites(updatedSatellites)
+    }
+  }
+
+  // Auto-release functionality - increases voltage every 5 seconds
+  useEffect(() => {
+    if (!isAutoReleasing || !currentStack) return
+
+    const interval = setInterval(() => {
+      setCurrentVoltageStep((prevStep) => {
+        const nextStep = prevStep + 1
+        
+        // Calculate voltage: initialVoltage / (height + 1 - step)
+        // This increases voltage progressively
+        const denominator = Math.max(1, currentStack.height + 1 - nextStep)
+        const newVoltage = currentStack.initialVoltage / denominator
+        
+        // Update all bracket points
+        store.updateAllBracketPointsVoltage(currentStack.id, newVoltage)
+        
+        // Refresh satellites to show updates
+        handleSatellitesUpdate()
+        
+        // Stop when we've gone through all height levels
+        if (nextStep >= currentStack.height + 1) {
+          setIsAutoReleasing(false)
+          return 0
+        }
+        
+        return nextStep
+      })
+    }, 5000) // 5 seconds
+
+    return () => clearInterval(interval)
+  }, [isAutoReleasing, currentStack])
+
+  const handleStartAutoRelease = () => {
+    if (!currentStack) return
+    
+    if (isAutoReleasing) {
+      // Stop auto-release
+      setIsAutoReleasing(false)
+      setCurrentVoltageStep(0)
+    } else {
+      // Start auto-release
+      setCurrentVoltageStep(0)
+      setIsAutoReleasing(true)
     }
   }
 
@@ -75,18 +123,32 @@ export default function Home() {
             </p>
           </div>
           {currentStack && (
-            <button
-              onClick={() => {
-                if (confirm('Are you sure you want to clear the current stack and create a new one?')) {
-                  store.clear()
-                  setCurrentStack(null)
-                  setSatellites([])
-                }
-              }}
-              className="text-sm bg-slate-700 text-slate-300 py-2 px-4 rounded-md hover:bg-slate-600 hover:text-white transition-colors border border-slate-600"
-            >
-              Regenerate stack
-            </button>
+            <div className="flex gap-3">
+              <button
+                onClick={handleStartAutoRelease}
+                className={`text-sm py-2 px-4 rounded-md transition-colors border ${
+                  isAutoReleasing
+                    ? 'bg-red-600 text-white border-red-500 hover:bg-red-700'
+                    : 'bg-green-600 text-white border-green-500 hover:bg-green-700'
+                }`}
+              >
+                {isAutoReleasing ? '⏸ Stop Auto Release' : '▶ Start Auto Release'}
+              </button>
+              <button
+                onClick={() => {
+                  if (confirm('Are you sure you want to clear the current stack and create a new one?')) {
+                    store.clear()
+                    setCurrentStack(null)
+                    setSatellites([])
+                    setIsAutoReleasing(false)
+                    setCurrentVoltageStep(0)
+                  }
+                }}
+                className="text-sm bg-slate-700 text-slate-300 py-2 px-4 rounded-md hover:bg-slate-600 hover:text-white transition-colors border border-slate-600"
+              >
+                Regenerate stack
+              </button>
+            </div>
           )}
         </header>
 

@@ -266,6 +266,36 @@ class InMemoryStore {
     return mergedSatellite
   }
 
+  // Update all bracket points voltage for a stack
+  updateAllBracketPointsVoltage(stackId: string, voltage: number): void {
+    const satellites = this.getSatellitesByStack(stackId)
+    const bracketPointIds = new Set<string>()
+    
+    // Collect all unique bracket point IDs
+    satellites.forEach(sat => {
+      sat.bracketPointIds.forEach(bpId => bracketPointIds.add(bpId))
+    })
+    
+    // Update voltage for all bracket points
+    bracketPointIds.forEach(bpId => {
+      this.updateBracketPoint(bpId, voltage)
+    })
+  }
+  
+  // Get all bracket points for a stack
+  getBracketPointsForStack(stackId: string): BracketPoint[] {
+    const satellites = this.getSatellitesByStack(stackId)
+    const bracketPointIds = new Set<string>()
+    
+    satellites.forEach(sat => {
+      sat.bracketPointIds.forEach(bpId => bracketPointIds.add(bpId))
+    })
+    
+    return Array.from(bracketPointIds)
+      .map(id => this.getBracketPoint(id))
+      .filter((bp): bp is BracketPoint => bp !== undefined)
+  }
+
   // Clear all data
   clear(): void {
     this.stacks.clear()
