@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Satellite, Stack } from '@/types/models'
 import { store } from '@/lib/store'
 import SatelliteSplitModal from './SatelliteSplitModal'
+import SingleSatellite from './SingleSatellite'
 
 interface SatelliteGridProps {
   stack: Stack
@@ -147,9 +148,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
               </h4>
               
               {/* Grid for this height layer (X and Z axes) */}
-              <div className="grid gap-1 max-w-2xl" style={{
-                gridTemplateColumns: `repeat(${stack.width}, minmax(0, 1fr))`
-              }}>
+              <div className="grid gap-1 grid-cols-4">
                 {Array.from({ length: stack.depth }, (_, z) => 
                   Array.from({ length: stack.width }, (_, x) => {
                     const satsAtPosition = getSatellitesAt(x, y, z)
@@ -167,78 +166,23 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                     // If one WHOLE satellite, show as before
                     if (satsAtPosition.length === 1 && satsAtPosition[0].type === 'WHOLE') {
                       const satellite = satsAtPosition[0]
-                      const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
                       const allDetached = areAllBracketPointsDetached(satellite)
                       
                       return (
-                        <div
+                        <SingleSatellite
                           key={`${x}-${y}-${z}`}
+                          satellite={satellite}
+                          x={x}
+                          y={y}
+                          z={z}
+                          releaseVoltage={getReleaseVoltage(satellite)}
+                          columnColor={getColumnColor(x, z)}
+                          columnBorderColor={getColumnBorderColor(x, z)}
+                          isAllDetached={allDetached}
                           onClick={() => handleSatelliteClick(satellite)}
-                          className="aspect-square rounded-md border border-slate-600 bg-slate-700 cursor-pointer hover:bg-slate-600 flex flex-col items-center justify-center p-1 relative transition-colors"
-                        >
-                          {/* Colored circle indicator */}
-                          <div className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full ${getColumnColor(x, z)} border ${getColumnBorderColor(x, z)}`} />
-                          
-                          <div className="text-xs font-extrabold text-white drop-shadow mb-0.5">
-                            {satellite.name}
-                          </div>
-                          
-                          <div style={{ fontSize: '0.6rem' }} className="text-slate-400 drop-shadow mb-0.5">
-                            ({x},{y},{z})
-                          </div>
-                          
-                          <div style={{ fontSize: '0.6rem' }} className="text-blue-300 drop-shadow mb-0.5 font-bold">
-                            Release V: {getReleaseVoltage(satellite).toFixed(2)}V
-                          </div>
-                        
-                        <div style={{ fontSize: '0.55rem' }} className="text-slate-400 mb-0.5">
-                          <span className="font-semibold">Release: </span>
-                          <span className="font-bold text-slate-300">
-                            {satellite.scheduledReleaseAt.toLocaleTimeString()}
-                          </span>
-                        </div>
-                        
-                        {allDetached && (
-                          <div style={{ fontSize: '0.55rem' }} className="bg-green-900 bg-opacity-70 border border-green-500 rounded px-1 py-0.5 mb-0.5">
-                            <span className="text-green-200 font-bold">🟢 DETACHED</span>
-                          </div>
-                        )}
-                        
-                        {bracketPoints.length > 0 && (
-                          <div className="grid grid-cols-2 gap-0.5 w-full">
-                            {bracketPoints.filter(bp => bp && bp.name).map((bp) => {
-                              const releaseVoltage = getReleaseVoltage(satellite)
-                              const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
-                              return (
-                                <div 
-                                  key={bp.id} 
-                                  className={`rounded px-0.5 py-0.5 text-center border ${
-                                    isDetached 
-                                      ? 'bg-green-900 bg-opacity-70 border-green-500' 
-                                      : 'bg-yellow-900 bg-opacity-70 border-yellow-500'
-                                  }`}
-                                >
-                                  <div style={{ fontSize: '0.5rem' }} className="text-slate-300 font-semibold" title={bp.name}>
-                                    {bp.name.split('-').pop()}
-                                  </div>
-                                  <div style={{ fontSize: '0.5rem' }} className={`font-bold ${
-                                    isDetached ? 'text-green-300' : 'text-yellow-300'
-                                  }`}>
-                                    {bp.voltage.toFixed(2)}V
-                                  </div>
-                                  <div style={{ fontSize: '0.45rem' }} className={`font-bold ${
-                                    isDetached ? 'text-green-300' : 'text-yellow-300'
-                                  }`}>
-                                    {isDetached ? 'Det.' : 'Att.'}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  }
+                        />
+                      )
+                    }
                   
                     // If split satellites, show them as grid
                     const isHalf = satsAtPosition[0].type === 'HALF'
