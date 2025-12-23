@@ -46,7 +46,6 @@ class InMemoryStore {
           {
             ...stack,
             createdAt: new Date(stack.createdAt),
-            releaseStartTime: new Date(stack.releaseStartTime),
           }
         ]))
       }
@@ -55,10 +54,7 @@ class InMemoryStore {
       if (data.satellites) {
         this.satellites = new Map(data.satellites.map(([key, sat]: [string, any]) => [
           key,
-          {
-            ...sat,
-            scheduledReleaseAt: new Date(sat.scheduledReleaseAt),
-          }
+          sat
         ]))
       }
       
@@ -211,7 +207,6 @@ class InMemoryStore {
             positionX: x,
             positionY: y,
             positionZ: z,
-            scheduledReleaseAt: new Date(stack.releaseStartTime.getTime() + (releaseOrder * releaseInterval * 1000)),
             status: SatelliteStatus.PENDING,
             releaseStateVoltage: stack.initialVoltage / (y + 1),
           }
@@ -357,6 +352,32 @@ class InMemoryStore {
     return Array.from(bracketPointIds)
       .map(id => this.getBracketPoint(id))
       .filter((bp): bp is BracketPoint => bp !== undefined)
+  }
+
+  // Reset all bracket points for a stack to initial values and clear history
+  resetBracketPointsForStack(stackId: string): void {
+    const satellites = this.getSatellitesByStack(stackId)
+    const bracketPointIds = new Set<string>()
+    
+    // Collect all unique bracket point IDs
+    satellites.forEach(sat => {
+      sat.bracketPointIds.forEach(bpId => bracketPointIds.add(bpId))
+    })
+    
+    // Reset each bracket point to initial voltage and clear history
+    bracketPointIds.forEach(bpId => {
+      const bp = this.bracketPoints.get(bpId)
+      if (bp) {
+        bp.voltage = bp.initialVoltage
+        bp.voltageHistory = [{
+          timestamp: new Date(),
+          voltage: bp.initialVoltage
+        }]
+        this.bracketPoints.set(bpId, bp)
+      }
+    })
+    
+    this.saveToLocalStorage()
   }
 
   // Clear all data

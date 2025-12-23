@@ -10,7 +10,6 @@ interface StackFormProps {
 export default function StackForm({ onSave }: StackFormProps) {
   const [formData, setFormData] = useState({
     releaseTimeGap: 10,
-    releaseStartTime: '',
     height: 2,
     width: 2,
     depth: 2,
@@ -25,7 +24,6 @@ export default function StackForm({ onSave }: StackFormProps) {
       createdAt: new Date(),
       isComplete: false,
       releaseTimeGap: formData.releaseTimeGap,
-      releaseStartTime: new Date(formData.releaseStartTime),
       height: formData.height,
       width: formData.width,
       depth: formData.depth,
@@ -37,7 +35,6 @@ export default function StackForm({ onSave }: StackFormProps) {
     // Reset form
     setFormData({
       releaseTimeGap: 10,
-      releaseStartTime: '',
       height: 2,
       width: 2,
       depth: 2,
@@ -108,19 +105,6 @@ export default function StackForm({ onSave }: StackFormProps) {
             min="1"
             value={formData.releaseTimeGap}
             onChange={(e) => setFormData({ ...formData, releaseTimeGap: parseInt(e.target.value) || 1 })}
-            className="w-full px-3 py-2 bg-slate-800 border border-slate-600 text-white rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            required
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-200 mb-2">
-            Release Start Time
-          </label>
-          <input
-            type="datetime-local"
-            value={formData.releaseStartTime}
-            onChange={(e) => setFormData({ ...formData, releaseStartTime: e.target.value })}
             className="w-full px-3 py-2 bg-slate-800 border border-slate-600 text-white rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             required
           />

@@ -169,10 +169,12 @@ export default function Home() {
       setCurrentVoltageStep(0)
       setBracketPointQueue([])
     } else {
-      // Start auto-release
+      // Start auto-release - reset all bracket points to initial values and clear history
+      store.resetBracketPointsForStack(currentStack.id)
       setCurrentVoltageStep(0)
       setBracketPointQueue([]) // Clear queue so it rebuilds
       setIsAutoReleasingWithError(false) // Stop error simulation if running
+      handleSatellitesUpdate() // Refresh UI with reset values
       setIsAutoReleasing(true)
     }
   }
@@ -186,10 +188,12 @@ export default function Home() {
       setCurrentVoltageStep(0)
       setBracketPointQueue([])
     } else {
-      // Start auto-release with error
+      // Start auto-release with error - reset all bracket points to initial values and clear history
+      store.resetBracketPointsForStack(currentStack.id)
       setCurrentVoltageStep(0)
       setBracketPointQueue([]) // Clear queue so it rebuilds
       setIsAutoReleasing(false) // Stop normal simulation if running
+      handleSatellitesUpdate() // Refresh UI with reset values
       setIsAutoReleasingWithError(true)
     }
   }

@@ -51,13 +51,6 @@ export default function SingleSatellite({
       <div style={{ fontSize: '0.6rem' }} className="text-blue-300 drop-shadow mb-0.5 font-bold">
         Release V: {releaseVoltage.toFixed(2)}V
       </div>
-    
-      <div style={{ fontSize: '0.55rem' }} className="text-slate-400 mb-0.5">
-        <span className="font-semibold">Release: </span>
-        <span className="font-bold text-slate-300">
-          {satellite.scheduledReleaseAt.toLocaleTimeString()}
-        </span>
-      </div>
       
       {isAllDetached && (
         <div style={{ fontSize: '0.55rem' }} className="bg-green-900 bg-opacity-70 border border-green-500 rounded px-1 py-0.5 mb-0.5">

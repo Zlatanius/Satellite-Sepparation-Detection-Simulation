@@ -35,9 +35,6 @@ export default function SatelliteSplitModal({ satellite, onSplit, onClose }: Sat
               </p>
             </div>
           )}
-          <p className="text-slate-400 text-xs">
-            Scheduled release: <span className="text-slate-300 font-semibold">{satellite.scheduledReleaseAt.toLocaleString()}</span>
-          </p>
         </div>
 
         {satellite.type === 'WHOLE' ? (

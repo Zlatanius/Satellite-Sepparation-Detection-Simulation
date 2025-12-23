@@ -128,10 +128,6 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
             <div className="text-slate-400 text-xs mb-1">Release Gap</div>
             <div className="text-white font-semibold">{stack.releaseTimeGap}s</div>
           </div>
-          <div className="col-span-2 bg-slate-800 border border-slate-600 rounded-lg p-3">
-            <div className="text-slate-400 text-xs mb-1">Start Time</div>
-            <div className="text-white font-semibold">{stack.releaseStartTime.toLocaleString()}</div>
-          </div>
         </div>
       </div>
 

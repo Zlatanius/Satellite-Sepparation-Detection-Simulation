@@ -19,7 +19,6 @@ export interface Stack {
   createdAt: Date
   isComplete: boolean
   releaseTimeGap: number // Time gap in seconds between satellite releases
-  releaseStartTime: Date // When the release sequence should start
   height: number // Height of the stack
   width: number // Width of the stack
   depth: number // Length of the stack
@@ -36,7 +35,6 @@ export interface Satellite {
   positionX: number // X coordinate in 3D space
   positionY: number // Y coordinate in 3D space
   positionZ: number // Z coordinate in 3D space
-  scheduledReleaseAt: Date // Scheduled time for release
   status: SatelliteStatus
   releaseStateVoltage?: number // Voltage required for release (calculated as initialVoltage / (positionY + 1))
 }
