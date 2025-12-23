@@ -28,6 +28,7 @@ export interface Stack {
 
 export interface Satellite {
   id: string
+  name: string // Human-readable name for the satellite
   stackId: string
   bracketPointIds: string[] // Array of BracketPoint IDs
   type: SatelliteType // Whole, half, or quarter satellite
@@ -37,6 +38,7 @@ export interface Satellite {
   positionZ: number // Z coordinate in 3D space
   scheduledReleaseAt: Date // Scheduled time for release
   status: SatelliteStatus
+  releaseStateVoltage?: number // Voltage required for release (calculated as initialVoltage / (positionY + 1))
 }
 
 export interface BracketPoint {

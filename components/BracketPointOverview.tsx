@@ -96,7 +96,7 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
           <div className="text-white font-semibold text-lg">{columnData.length}</div>
         </div>
         <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">
-          <div className="text-slate-400 text-xs mb-1">Initial Voltage</div>
+          <div className="text-slate-400 text-xs mb-1">Release Voltage</div>
           <div className="text-white font-semibold text-lg">{stack.initialVoltage.toFixed(1)}V</div>
         </div>
         <div className="bg-slate-800 border border-slate-600 rounded-lg p-3">

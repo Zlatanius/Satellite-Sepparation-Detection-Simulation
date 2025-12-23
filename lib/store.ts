@@ -143,6 +143,9 @@ class InMemoryStore {
     // Each column has 4 BracketPoints shared by all satellites in that column
     const columnBracketPoints = new Map<string, string[]>()
     
+    // Calculate initial bracket point voltage using formula: voltage / (height + 1)
+    const bracketPointVoltage = stack.initialVoltage / (stack.height + 1)
+    
     for (let x = 0; x < stack.width; x++) {
       for (let z = 0; z < stack.depth; z++) {
         const columnKey = `${x}-${z}`
@@ -152,8 +155,8 @@ class InMemoryStore {
         for (let i = 0; i < 4; i++) {
           const bracketPoint: BracketPoint = {
             id: `bp-${stack.id}-${x}-${z}-${i}`,
-            voltage: stack.initialVoltage,
-            initialVoltage: stack.initialVoltage,
+            voltage: bracketPointVoltage,
+            initialVoltage: bracketPointVoltage,
           }
           this.createBracketPoint(bracketPoint)
           bracketPointIds.push(bracketPoint.id)
@@ -177,6 +180,7 @@ class InMemoryStore {
           
           const satellite: Satellite = {
             id: `sat-${stack.id}-${x}-${y}-${z}`,
+            name: `SAT-${String(releaseOrder + 1).padStart(3, '0')}`,
             stackId: stack.id,
             bracketPointIds: bracketPointIds,
             type: SatelliteType.WHOLE,
@@ -186,6 +190,7 @@ class InMemoryStore {
             positionZ: z,
             scheduledReleaseAt: new Date(stack.releaseStartTime.getTime() + (releaseOrder * releaseInterval * 1000)),
             status: SatelliteStatus.PENDING,
+            releaseStateVoltage: stack.initialVoltage / (y + 1),
           }
           this.createSatellite(satellite)
           satellites.push(satellite)
@@ -217,13 +222,16 @@ class InMemoryStore {
     
     const newSatellites: Satellite[] = []
     const count = splitType === 'HALF' ? 2 : 4
+    const suffixes = ['A', 'B', 'C', 'D']
     
     for (let i = 0; i < count; i++) {
       const newSatellite: Satellite = {
         ...satellite,
         id: `${satelliteId}-split-${i}`,
+        name: `${satellite.name}-${suffixes[i]}`,
         type: splitType === 'HALF' ? SatelliteType.HALF : SatelliteType.QUARTER,
         splitPosition: i + 1,
+        releaseStateVoltage: satellite.releaseStateVoltage,
       }
       this.createSatellite(newSatellite)
       newSatellites.push(newSatellite)
@@ -247,8 +255,10 @@ class InMemoryStore {
     const mergedSatellite: Satellite = {
       ...firstSat,
       id: firstSat.id.split('-split-')[0], // Remove split suffix
+      name: firstSat.name.split('-')[0], // Remove split suffix from name (e.g., SAT-001-A -> SAT-001)
       type: SatelliteType.WHOLE,
       splitPosition: 1,
+      releaseStateVoltage: firstSat.releaseStateVoltage,
     }
     
     this.createSatellite(mergedSatellite)

@@ -128,7 +128,7 @@ export default function StackForm({ onSave }: StackFormProps) {
 
         <div>
           <label className="block text-sm font-medium text-slate-200 mb-2">
-            Initial Voltage (V)
+            Release Voltage (V)
           </label>
           <input
             type="number"

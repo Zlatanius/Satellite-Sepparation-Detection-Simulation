@@ -9,17 +9,34 @@ interface SatelliteSplitModalProps {
 }
 
 export default function SatelliteSplitModal({ satellite, onSplit, onClose }: SatelliteSplitModalProps) {
+  // Fallback for old data without releaseStateVoltage
+  const releaseVoltage = satellite.releaseStateVoltage ?? 0
+  
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={onClose}>
       <div className="bg-slate-800 rounded-lg shadow-xl p-6 max-w-md w-full mx-4 border border-slate-600" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-xl font-bold text-white mb-4">Split Satellite</h3>
         
-        <div className="mb-4">
-          <p className="text-slate-300 text-sm mb-2">
-            Satellite at position ({satellite.positionX}, {satellite.positionY}, {satellite.positionZ})
+        <div className="mb-4 space-y-2">
+          <p className="text-white text-lg font-semibold">
+            {satellite.name}
+          </p>
+          <p className="text-slate-300 text-sm">
+            Position: ({satellite.positionX}, {satellite.positionY}, {satellite.positionZ})
           </p>
           <p className="text-slate-400 text-xs">
             Current type: <span className="text-white font-semibold">{satellite.type}</span>
+          </p>
+          {releaseVoltage > 0 && (
+            <div className="bg-green-900 bg-opacity-50 border border-green-600 rounded px-3 py-2">
+              <p className="text-xs">
+                <span className="text-green-300 font-semibold">Release State Voltage: </span>
+                <span className="text-green-200 font-bold text-sm">{releaseVoltage.toFixed(2)}V</span>
+              </p>
+            </div>
+          )}
+          <p className="text-slate-400 text-xs">
+            Scheduled release: <span className="text-slate-300 font-semibold">{satellite.scheduledReleaseAt.toLocaleString()}</span>
           </p>
         </div>
 
