@@ -13,6 +13,7 @@ interface SingleSatelliteProps {
   columnBorderColor: string
   isAllDetached: boolean
   onClick: () => void
+  timelineStep?: number
 }
 
 export default function SingleSatellite({
@@ -24,10 +25,19 @@ export default function SingleSatellite({
   columnColor,
   columnBorderColor,
   isAllDetached,
-  onClick
+  onClick,
+  timelineStep = -1
 }: SingleSatelliteProps) {
   const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
   
+  const getBracketPointVoltage = (bpId: string) => {
+    if (timelineStep >= 0) {
+      return store.getBracketPointVoltageAtStep(bpId, timelineStep)
+    }
+    const bp = store.getBracketPoint(bpId)
+    return bp?.voltage || 0
+  }
+
   const isBracketPointDetached = (bpVoltage: number) => {
     return bpVoltage >= releaseVoltage
   }
@@ -61,7 +71,8 @@ export default function SingleSatellite({
       {bracketPoints.length > 0 && (
         <div className="grid grid-cols-2 gap-0.5 w-full">
           {bracketPoints.filter(bp => bp && bp.name).map((bp) => {
-            const isDetached = isBracketPointDetached(bp.voltage)
+            const voltage = getBracketPointVoltage(bp.id)
+            const isDetached = isBracketPointDetached(voltage)
             return (
               <div 
                 key={bp.id} 
@@ -77,7 +88,7 @@ export default function SingleSatellite({
                 <div style={{ fontSize: '0.5rem' }} className={`font-bold ${
                   isDetached ? 'text-green-300' : 'text-yellow-300'
                 }`}>
-                  {bp.voltage.toFixed(2)}V
+                  {voltage.toFixed(2)}V
                 </div>
                 <div style={{ fontSize: '0.45rem' }} className={`font-bold ${
                   isDetached ? 'text-green-300' : 'text-yellow-300'

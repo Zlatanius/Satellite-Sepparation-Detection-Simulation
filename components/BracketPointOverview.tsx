@@ -6,9 +6,17 @@ import { store } from '@/lib/store'
 interface BracketPointOverviewProps {
   stack: Stack
   satellites: Satellite[]
+  timelineStep?: number
 }
 
-export default function BracketPointOverview({ stack, satellites }: BracketPointOverviewProps) {
+export default function BracketPointOverview({ stack, satellites, timelineStep = -1 }: BracketPointOverviewProps) {
+  const getBracketPointVoltage = (bpId: string) => {
+    if (timelineStep >= 0) {
+      return store.getBracketPointVoltageAtStep(bpId, timelineStep)
+    }
+    const bp = store.getBracketPoint(bpId)
+    return bp?.voltage || 0
+  }
   // Generate color based on column position (x, z)
   const getColumnColor = (x: number, z: number) => {
     const colors = [
@@ -79,7 +87,7 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
 
   const totalBracketPoints = columnData.reduce((sum, col) => sum + col.bracketPoints.length, 0)
   const avgVoltage = columnData.reduce((sum, col) => {
-    return sum + col.bracketPoints.reduce((s, bp) => s + bp.voltage, 0)
+    return sum + col.bracketPoints.reduce((s, bp) => s + getBracketPointVoltage(bp.id), 0)
   }, 0) / totalBracketPoints || 0
 
   return (
@@ -132,29 +140,32 @@ export default function BracketPointOverview({ stack, satellites }: BracketPoint
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                {column.bracketPoints.map((bp) => (
-                  <div 
-                    key={bp.id}
-                    className="bg-slate-900 border border-slate-700 rounded p-2"
-                  >
-                    <div className="text-slate-400 text-xs mb-1 font-semibold">
-                      {bp.name}
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-white font-semibold text-lg">
-                        {bp.voltage.toFixed(1)}
-                      </span>
-                      <span className="text-slate-400 text-xs">V</span>
-                    </div>
-                    {bp.voltage !== bp.initialVoltage && (
-                      <div className="text-xs mt-1">
-                        <span className="text-amber-400">
-                          Δ {(bp.voltage - bp.initialVoltage).toFixed(1)}V
-                        </span>
+                {column.bracketPoints.map((bp) => {
+                  const voltage = getBracketPointVoltage(bp.id)
+                  return (
+                    <div 
+                      key={bp.id}
+                      className="bg-slate-900 border border-slate-700 rounded p-2"
+                    >
+                      <div className="text-slate-400 text-xs mb-1 font-semibold">
+                        {bp.name}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-white font-semibold text-lg">
+                          {voltage.toFixed(1)}
+                        </span>
+                        <span className="text-slate-400 text-xs">V</span>
+                      </div>
+                      {voltage !== bp.initialVoltage && (
+                        <div className="text-xs mt-1">
+                          <span className="text-amber-400">
+                            Δ {(voltage - bp.initialVoltage).toFixed(1)}V
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           ))}

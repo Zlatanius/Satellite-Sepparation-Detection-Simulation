@@ -10,9 +10,10 @@ interface SatelliteGridProps {
   stack: Stack
   satellites: Satellite[]
   onSatellitesUpdate: () => void
+  timelineStep?: number
 }
 
-export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }: SatelliteGridProps) {
+export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate, timelineStep = -1 }: SatelliteGridProps) {
   const [selectedSatellite, setSelectedSatellite] = useState<Satellite | null>(null)
   
   // Helper function to get release voltage with fallback for old data
@@ -20,6 +21,15 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
     return satellite.releaseStateVoltage ?? (stack.initialVoltage / (satellite.positionY + 1))
   }
   
+  // Helper function to get bracket point voltage (from timeline or current)
+  const getBracketPointVoltage = (bpId: string) => {
+    if (timelineStep >= 0) {
+      return store.getBracketPointVoltageAtStep(bpId, timelineStep)
+    }
+    const bp = store.getBracketPoint(bpId)
+    return bp?.voltage || 0
+  }
+
   // Helper function to determine if bracket point is detached
   const isBracketPointDetached = (bpVoltage: number, releaseVoltage: number) => {
     return bpVoltage >= releaseVoltage
@@ -29,7 +39,10 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
   const areAllBracketPointsDetached = (satellite: Satellite) => {
     const bracketPoints = store.getBracketPointsForSatellite(satellite.id)
     const releaseVoltage = getReleaseVoltage(satellite)
-    return bracketPoints.length > 0 && bracketPoints.every(bp => isBracketPointDetached(bp.voltage, releaseVoltage))
+    return bracketPoints.length > 0 && bracketPoints.every(bp => {
+      const voltage = getBracketPointVoltage(bp.id)
+      return isBracketPointDetached(voltage, releaseVoltage)
+    })
   }
   
   // Group satellites by their position for easier rendering
@@ -176,6 +189,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                           columnBorderColor={getColumnBorderColor(x, z)}
                           isAllDetached={allDetached}
                           onClick={() => handleSatelliteClick(satellite)}
+                          timelineStep={timelineStep}
                         />
                       )
                     }
@@ -230,7 +244,8 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                                 <div className="grid grid-cols-2 gap-0.5 w-full h-full">
                                   {bracketPoints.filter(bp => bp && bp.name).map((bp) => {
                                     const releaseVoltage = getReleaseVoltage(sat)
-                                    const isDetached = isBracketPointDetached(bp.voltage, releaseVoltage)
+                                    const voltage = getBracketPointVoltage(bp.id)
+                                    const isDetached = isBracketPointDetached(voltage, releaseVoltage)
                                     return (
                                       <div 
                                         key={bp.id} 
@@ -239,7 +254,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                                             ? 'bg-green-900 bg-opacity-70 border-green-500' 
                                             : 'bg-yellow-900 bg-opacity-70 border-yellow-500'
                                         }`}
-                                        title={`${bp.name} - ${bp.voltage.toFixed(2)}V`}
+                                        title={`${bp.name} - ${voltage.toFixed(2)}V`}
                                       >
                                         <div className="text-slate-300 font-semibold" style={{ fontSize: '0.45rem' }}>
                                           {bp.name.split('-').pop()}
@@ -250,7 +265,7 @@ export default function SatelliteGrid({ stack, satellites, onSatellitesUpdate }:
                                           }`} 
                                           style={{ fontSize: '0.45rem' }}
                                         >
-                                          {bp.voltage.toFixed(2)}V
+                                          {voltage.toFixed(2)}V
                                         </div>
                                         <div 
                                           className={`font-bold ${

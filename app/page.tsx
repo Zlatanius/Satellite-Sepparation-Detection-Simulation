@@ -6,6 +6,7 @@ import SatelliteGrid from '@/components/SatelliteGrid'
 import Stack3DView from '@/components/Stack3DView'
 import BracketPointOverview from '@/components/BracketPointOverview'
 import VoltageChart from '@/components/VoltageChart'
+import TimelineSlider from '@/components/TimelineSlider'
 import { Stack, Satellite } from '@/types/models'
 import { store } from '@/lib/store'
 
@@ -18,6 +19,11 @@ export default function Home() {
   const [currentVoltageStep, setCurrentVoltageStep] = useState(0)
   const [updateTrigger, setUpdateTrigger] = useState(0) // Force re-render trigger
   const [bracketPointQueue, setBracketPointQueue] = useState<Array<{bpId: string, voltage: number}>>([]) // Queue of bracket points to update
+  
+  // Timeline state
+  const [timelineStep, setTimelineStep] = useState(0)
+  const [isTimelinePlaying, setIsTimelinePlaying] = useState(false)
+  const [maxTimelineSteps, setMaxTimelineSteps] = useState(0)
   
   // Load existing data from localStorage on mount
   useEffect(() => {
@@ -47,6 +53,11 @@ export default function Home() {
       // Refresh satellites from store
       const updatedSatellites = store.getSatellitesByStack(currentStack.id)
       setSatellites(updatedSatellites)
+      // Update max timeline steps
+      const maxSteps = store.getMaxHistorySteps(currentStack.id)
+      setMaxTimelineSteps(maxSteps)
+      // Move timeline to the latest step
+      setTimelineStep(maxSteps)
       // Force re-render of all components
       setUpdateTrigger(prev => prev + 1)
     }
@@ -160,6 +171,29 @@ export default function Home() {
     return () => clearInterval(interval)
   }, [isAutoReleasing, isAutoReleasingWithError, bracketPointQueue.length, handleSatellitesUpdate])
 
+  // Timeline player - auto-advance through timeline
+  useEffect(() => {
+    if (!isTimelinePlaying || timelineStep >= maxTimelineSteps) {
+      if (timelineStep >= maxTimelineSteps && isTimelinePlaying) {
+        setIsTimelinePlaying(false)
+      }
+      return
+    }
+
+    const interval = setInterval(() => {
+      setTimelineStep(prev => {
+        if (prev >= maxTimelineSteps) {
+          setIsTimelinePlaying(false)
+          return prev
+        }
+        setUpdateTrigger(t => t + 1)
+        return prev + 1
+      })
+    }, 500) // Advance every 500ms
+
+    return () => clearInterval(interval)
+  }, [isTimelinePlaying, timelineStep, maxTimelineSteps])
+
   const handleStartAutoRelease = () => {
     if (!currentStack) return
     
@@ -174,6 +208,9 @@ export default function Home() {
       setCurrentVoltageStep(0)
       setBracketPointQueue([]) // Clear queue so it rebuilds
       setIsAutoReleasingWithError(false) // Stop error simulation if running
+      setTimelineStep(0) // Reset timeline
+      setMaxTimelineSteps(0)
+      setIsTimelinePlaying(false)
       handleSatellitesUpdate() // Refresh UI with reset values
       setIsAutoReleasing(true)
     }
@@ -193,9 +230,21 @@ export default function Home() {
       setCurrentVoltageStep(0)
       setBracketPointQueue([]) // Clear queue so it rebuilds
       setIsAutoReleasing(false) // Stop normal simulation if running
+      setTimelineStep(0) // Reset timeline
+      setMaxTimelineSteps(0)
+      setIsTimelinePlaying(false)
       handleSatellitesUpdate() // Refresh UI with reset values
       setIsAutoReleasingWithError(true)
     }
+  }
+
+  const handleTimelineStepChange = (step: number) => {
+    setTimelineStep(step)
+    setUpdateTrigger(prev => prev + 1)
+  }
+
+  const handleTimelinePlayPause = () => {
+    setIsTimelinePlaying(!isTimelinePlaying)
   }
 
   // Prevent hydration mismatch by not rendering until mounted
@@ -310,11 +359,33 @@ export default function Home() {
 
         {currentStack && satellites.length > 0 && (
           <>
+            {maxTimelineSteps > 0 && (
+              <div className="mt-8">
+                <TimelineSlider
+                  currentStep={timelineStep}
+                  maxSteps={maxTimelineSteps}
+                  onStepChange={handleTimelineStepChange}
+                  isPlaying={isTimelinePlaying}
+                  onPlayPause={handleTimelinePlayPause}
+                  disabled={isAutoReleasing || isAutoReleasingWithError}
+                />
+              </div>
+            )}
             <div className="mt-8">
-              <BracketPointOverview key={`bp-overview-${updateTrigger}`} stack={currentStack} satellites={satellites} />
+              <BracketPointOverview 
+                key={`bp-overview-${updateTrigger}`} 
+                stack={currentStack} 
+                satellites={satellites}
+                timelineStep={timelineStep}
+              />
             </div>
             <div className="mt-8">
-              <VoltageChart key={`voltage-chart-${updateTrigger}`} stack={currentStack} satellites={satellites} />
+              <VoltageChart 
+                key={`voltage-chart-${updateTrigger}`} 
+                stack={currentStack} 
+                satellites={satellites}
+                timelineStep={timelineStep}
+              />
             </div>
             <div className="mt-8">
               <SatelliteGrid 
@@ -322,6 +393,7 @@ export default function Home() {
                 stack={currentStack} 
                 satellites={satellites}
                 onSatellitesUpdate={handleSatellitesUpdate}
+                timelineStep={timelineStep}
               />
             </div>
           </>

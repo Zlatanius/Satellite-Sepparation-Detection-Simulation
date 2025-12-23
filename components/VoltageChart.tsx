@@ -8,9 +8,10 @@ import { useMemo } from 'react'
 interface VoltageChartProps {
   stack: Stack
   satellites: Satellite[]
+  timelineStep?: number
 }
 
-export default function VoltageChart({ stack, satellites }: VoltageChartProps) {
+export default function VoltageChart({ stack, satellites, timelineStep = -1 }: VoltageChartProps) {
   // Generate color for each bracket point
   const bracketPointColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444']
 
@@ -85,7 +86,12 @@ export default function VoltageChart({ stack, satellites }: VoltageChartProps) {
               timeMap.set(point.time, point) // Overwrite with latest
             })
             
-            const columnData = Array.from(timeMap.values())
+            let columnData = Array.from(timeMap.values())
+            
+            // Filter data based on timeline step (show only data up to that step)
+            if (timelineStep >= 0 && columnData.length > 0) {
+              columnData = columnData.slice(0, timelineStep + 1)
+            }
             
             if (columnData.length > 0) {
               columns.push({ x, z, key: columnKey, data: columnData })
@@ -96,7 +102,7 @@ export default function VoltageChart({ stack, satellites }: VoltageChartProps) {
     }
     
     return columns
-  }, [stack, satellites])
+  }, [stack, satellites, timelineStep])
 
   return (
     <div className="bg-slate-700 rounded-lg shadow-xl p-6 border border-slate-600">

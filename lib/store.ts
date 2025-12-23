@@ -380,6 +380,27 @@ class InMemoryStore {
     this.saveToLocalStorage()
   }
 
+  // Get the maximum number of history steps for a stack
+  getMaxHistorySteps(stackId: string): number {
+    const bracketPoints = this.getBracketPointsForStack(stackId)
+    if (bracketPoints.length === 0) return 0
+    
+    // Find the bracket point with the longest history
+    return Math.max(...bracketPoints.map(bp => (bp.voltageHistory?.length || 1) - 1))
+  }
+
+  // Get voltage for a bracket point at a specific history index
+  getBracketPointVoltageAtStep(bpId: string, step: number): number {
+    const bp = this.bracketPoints.get(bpId)
+    if (!bp || !bp.voltageHistory || bp.voltageHistory.length === 0) {
+      return bp?.voltage || 0
+    }
+    
+    // Clamp step to valid range
+    const index = Math.min(step, bp.voltageHistory.length - 1)
+    return bp.voltageHistory[index].voltage
+  }
+
   // Clear all data
   clear(): void {
     this.stacks.clear()
