@@ -20,8 +20,14 @@ npm -v
 Both commands should print a version number.
 
 ## 2. Get the Project Files
-Clone the repository or download it as a ZIP file and extract it.
-Open a terminal **inside the project directory**.
+Clone the repository by running the following command:
+```bash
+git clone https://github.com/Zlatanius/Satellite-Sepparation-Detection-Simulation.git
+```
+Open the project folder:
+```bash
+cd Satellite-Sepparation-Detection-Simulation
+```
 
 ## 3. Install Dependencies
 Run the following command once:
